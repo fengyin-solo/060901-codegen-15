@@ -3,17 +3,24 @@ import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useRoom } from '@/composables/useRoom'
 import { useExpire } from '@/composables/useExpire'
+import { useAchievement } from '@/composables/useAchievement'
 import { allTopics, getRandomQuestion } from '@/topics'
-import type { Topic, TopicType, TopicTemplate } from '@/types'
-import { TOPIC_COLORS, TOPIC_EMOJIS } from '@/types'
+import type { Topic, TopicType, TopicTemplate, Achievement } from '@/types'
+import { TOPIC_COLORS, TOPIC_EMOJIS, ACHIEVEMENTS } from '@/types'
 import TopicCard from '@/components/TopicCard.vue'
 import MemberAvatar from '@/components/MemberAvatar.vue'
+import AchievementBadge from '@/components/AchievementBadge.vue'
+import AchievementUnlockModal from '@/components/AchievementUnlockModal.vue'
 import { copyToClipboard, getDaysRemaining } from '@/utils/helpers'
 
 const route = useRoute()
 const router = useRouter()
 const { loadRoom, currentRoom, addTopic, removeTopic, startGame, error, loadRooms } = useRoom()
 const { isRoomExpired, getExpirationWarning } = useExpire()
+const { newlyUnlocked, showUnlockModal, closeUnlockModal, getMemberAchievements, getRoomAchievements } = useAchievement()
+
+const showAchievements = ref(false)
+const selectedMemberId = ref<string | null>(null)
 
 const topicContent = ref('')
 const selectedType = ref<TopicType>('trouble')
@@ -40,6 +47,33 @@ const canStartGame = computed(() =>
 const expirationWarning = computed(() => 
   currentRoom.value ? getExpirationWarning(currentRoom.value.expiresAt) : null
 )
+
+const totalAchievements = computed(() => ACHIEVEMENTS.length)
+
+const unlockedAchievementsCount = computed(() => {
+  if (!currentRoom.value) return 0
+  return getRoomAchievements(currentRoom.value).length
+})
+
+const selectedMemberAchievements = computed(() => {
+  if (!currentRoom.value || !selectedMemberId.value) return []
+  return getMemberAchievements(currentRoom.value, selectedMemberId.value)
+})
+
+const selectedMember = computed(() => {
+  if (!currentRoom.value || !selectedMemberId.value) return null
+  return currentRoom.value.members.find(m => m.id === selectedMemberId.value)
+})
+
+const isMemberUnlocked = (achievement: Achievement): boolean => {
+  if (!selectedMemberId.value) return false
+  return selectedMemberAchievements.value.some(a => a.id === achievement.id)
+}
+
+const viewMemberAchievements = (memberId: string) => {
+  selectedMemberId.value = memberId
+  showAchievements.value = true
+}
 
 onMounted(() => {
   loadRooms()
@@ -191,18 +225,38 @@ const goToGame = () => {
         </div>
 
         <div class="mb-6">
-          <h3 class="text-sm font-medium text-gray-600 mb-3 flex items-center gap-2">
-            <span>👥</span> 成员 ({{ currentRoom.members.length }})
-          </h3>
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-sm font-medium text-gray-600 flex items-center gap-2">
+              <span>👥</span> 成员 ({{ currentRoom.members.length }})
+            </h3>
+            <button 
+              class="flex items-center gap-1 text-sm text-purple-600 hover:text-purple-700 transition-colors"
+              @click="showAchievements = true; selectedMemberId = null"
+            >
+              <span>🏆</span>
+              <span>成就 {{ unlockedAchievementsCount }}/{{ totalAchievements }}</span>
+            </button>
+          </div>
           <div class="flex flex-wrap gap-4">
-            <MemberAvatar 
+            <div 
               v-for="member in currentRoom.members" 
               :key="member.id"
-              :name="member.name"
-              :avatar="member.avatar"
-              :is-host="member.isHost"
-              size="sm"
-            />
+              class="relative cursor-pointer"
+              @click="viewMemberAchievements(member.id)"
+            >
+              <MemberAvatar 
+                :name="member.name"
+                :avatar="member.avatar"
+                :is-host="member.isHost"
+                size="sm"
+              />
+              <div 
+                v-if="member.stats && getMemberAchievements(currentRoom, member.id).length > 0"
+                class="absolute -bottom-1 -right-1 w-5 h-5 bg-yellow-400 rounded-full flex items-center justify-center text-xs font-bold text-gray-800 shadow"
+              >
+                {{ getMemberAchievements(currentRoom, member.id).length }}
+              </div>
+            </div>
           </div>
         </div>
 
@@ -389,5 +443,104 @@ const goToGame = () => {
       <span>✓</span>
       <span>邀请码已复制</span>
     </div>
+
+    <div 
+      v-if="showAchievements && currentRoom"
+      class="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4"
+      @click.self="showAchievements = false; selectedMemberId = null"
+    >
+      <div class="bg-white rounded-3xl p-6 w-full max-w-lg shadow-2xl max-h-[85vh] overflow-y-auto">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-xl font-bold text-gray-800 flex items-center gap-2">
+            <span>🏆</span>
+            {{ selectedMember ? `${selectedMember.name} 的成就` : '成就墙' }}
+          </h2>
+          <button 
+            class="text-gray-400 hover:text-gray-600 text-xl"
+            @click="showAchievements = false; selectedMemberId = null"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div v-if="!selectedMember" class="mb-4">
+          <p class="text-sm text-gray-500 mb-3">选择成员查看其成就：</p>
+          <div class="flex flex-wrap gap-2">
+            <button
+              v-for="member in currentRoom.members"
+              :key="member.id"
+              class="flex items-center gap-2 px-3 py-1.5 rounded-full transition-all"
+              :class="selectedMemberId === member.id 
+                ? 'bg-purple-500 text-white' 
+                : 'bg-gray-100 hover:bg-gray-200 text-gray-700'"
+              @click="selectedMemberId = member.id"
+            >
+              <span>{{ member.avatar }}</span>
+              <span class="text-sm">{{ member.name }}</span>
+              <span 
+                v-if="getMemberAchievements(currentRoom, member.id).length > 0"
+                class="text-xs px-1.5 py-0.5 rounded-full"
+                :class="selectedMemberId === member.id ? 'bg-white/30' : 'bg-yellow-400 text-gray-800'"
+              >
+                {{ getMemberAchievements(currentRoom, member.id).length }}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <div v-if="selectedMember" class="text-center mb-4">
+          <div class="text-4xl mb-1">{{ selectedMember.avatar }}</div>
+          <div class="font-bold text-gray-800">{{ selectedMember.name }}</div>
+          <div class="text-sm text-gray-500">
+            已解锁 {{ selectedMemberAchievements.length }}/{{ totalAchievements }} 个成就
+          </div>
+        </div>
+
+        <div class="grid grid-cols-4 gap-3">
+          <AchievementBadge
+            v-for="achievement in ACHIEVEMENTS"
+            :key="achievement.id"
+            :achievement="achievement"
+            :unlocked="selectedMember ? isMemberUnlocked(achievement) : false"
+            size="md"
+            show-name
+            :show-description="false"
+          />
+        </div>
+
+        <div v-if="selectedMember && selectedMemberAchievements.length === 0" class="text-center py-8">
+          <div class="text-5xl mb-3">🔒</div>
+          <p class="text-gray-500">还没有解锁任何成就，继续加油！</p>
+        </div>
+
+        <div v-if="!selectedMember" class="mt-4 pt-4 border-t border-gray-100">
+          <h3 class="text-sm font-medium text-gray-700 mb-3">最近解锁</h3>
+          <div v-if="getRoomAchievements(currentRoom).length > 0" class="space-y-2">
+            <div 
+              v-for="ma in getRoomAchievements(currentRoom).slice(-5).reverse()"
+              :key="ma.achievementId + ma.unlockedAt"
+              class="flex items-center gap-3 p-2 bg-gray-50 rounded-lg"
+            >
+              <span class="text-xl">{{ ACHIEVEMENTS.find(a => a.id === ma.achievementId)?.icon }}</span>
+              <div class="flex-1">
+                <div class="text-sm font-medium text-gray-800">
+                  {{ ACHIEVEMENTS.find(a => a.id === ma.achievementId)?.name }}
+                </div>
+                <div class="text-xs text-gray-500">{{ ma.memberName }}</div>
+              </div>
+            </div>
+          </div>
+          <div v-else class="text-center py-4 text-gray-500 text-sm">
+            还没有人解锁成就
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <AchievementUnlockModal
+      :achievement="newlyUnlocked"
+      :visible="showUnlockModal"
+      @close="closeUnlockModal"
+    />
   </div>
 </template>

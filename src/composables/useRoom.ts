@@ -8,8 +8,11 @@ import {
   generateId, generateRoomCode, addDays, getRandomItem, shuffleArray 
 } from '@/utils/helpers'
 import { AVATAR_EMOJIS } from '@/types'
+import { useAchievement } from '@/composables/useAchievement'
 
 export function useRoom() {
+  const { createInitialStats, onTopicAdded, initMemberStats } = useAchievement()
+  
   const rooms = ref<Room[]>([])
   const currentRoom = ref<Room | null>(null)
   const loading = ref(false)
@@ -37,11 +40,13 @@ export function useRoom() {
           roomId: '',
           name: hostName,
           avatar: getRandomItem(AVATAR_EMOJIS),
-          isHost: true
+          isHost: true,
+          stats: createInitialStats()
         }
       ],
       topics: [],
-      shuffledTopics: []
+      shuffledTopics: [],
+      achievements: []
     }
     
     room.members.forEach(m => m.roomId = room.id)
@@ -57,6 +62,8 @@ export function useRoom() {
       return null
     }
     
+    initMemberStats(room)
+    
     const existingMember = room.members.find(m => m.name === memberName)
     if (existingMember) {
       currentRoom.value = room
@@ -68,7 +75,8 @@ export function useRoom() {
       roomId: room.id,
       name: memberName,
       avatar: getRandomItem(AVATAR_EMOJIS),
-      isHost: false
+      isHost: false,
+      stats: createInitialStats()
     }
     
     room.members.push(newMember)
@@ -81,6 +89,8 @@ export function useRoom() {
   const loadRoom = (id: string): boolean => {
     const room = getRoomById(id)
     if (room) {
+      initMemberStats(room)
+      saveRoom(room)
       currentRoom.value = room
       return true
     }
@@ -97,6 +107,8 @@ export function useRoom() {
   ): Topic | null => {
     const room = getRoomById(roomId)
     if (!room) return null
+
+    initMemberStats(room)
 
     const topic: Topic = {
       id: generateId(),
@@ -117,6 +129,12 @@ export function useRoom() {
       currentRoom.value = room
     }
     loadRooms()
+
+    if (!isAnonymous) {
+      setTimeout(() => {
+        onTopicAdded(roomId, author)
+      }, 300)
+    }
     
     return topic
   }

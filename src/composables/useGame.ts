@@ -3,8 +3,11 @@ import type { Room, Topic } from '@/types'
 import { getRoomById, saveRoom } from '@/utils/storage'
 import { getRandomBackupQuestion } from '@/topics'
 import { getRandomItem } from '@/utils/helpers'
+import { useAchievement } from '@/composables/useAchievement'
 
 export function useGame() {
+  const { onTopicFlipped, onTruthDareChosen, initMemberStats } = useAchievement()
+  
   const currentTopic = ref<Topic | null>(null)
   const isFlipping = ref(false)
   const isShuffling = ref(false)
@@ -35,16 +38,26 @@ export function useGame() {
     isFlipping.value = true
     
     const topic = getCurrentTopic(room)
+    const playerName = getCurrentPlayer(room)
+    
     if (topic) {
       topic.isFlipped = true
+      topic.flippedBy = playerName
       currentTopic.value = topic
     }
 
     room.currentTurn++
+    initMemberStats(room)
     saveRoom(room)
     
     currentPlayer.value = getCurrentPlayer(room)
     showTruthOrDare.value = true
+
+    if (topic) {
+      setTimeout(() => {
+        onTopicFlipped(roomId, playerName, topic)
+      }, 800)
+    }
 
     setTimeout(() => {
       isFlipping.value = false
@@ -57,13 +70,21 @@ export function useGame() {
     const room = getRoomById(roomId)
     if (!room) return null
 
+    const playerName = getCurrentPlayer(room)
     const unflippedTopics = room.topics.filter(t => !t.isFlipped)
     
     if (unflippedTopics.length > 0) {
       const randomTopic = getRandomItem(unflippedTopics)
       randomTopic.isFlipped = true
+      randomTopic.flippedBy = playerName
       currentTopic.value = randomTopic
+      initMemberStats(room)
       saveRoom(room)
+      
+      setTimeout(() => {
+        onTopicFlipped(roomId, playerName, randomTopic)
+      }, 800)
+      
       return randomTopic
     } else {
       const backupQuestion = getRandomBackupQuestion()
@@ -75,10 +96,16 @@ export function useGame() {
         author: '急救箱',
         isAnonymous: true,
         isFlipped: true,
+        flippedBy: playerName,
         createdAt: new Date().toISOString(),
         color: '#FFD93D'
       }
       currentTopic.value = emergencyTopic
+      
+      setTimeout(() => {
+        onTopicFlipped(roomId, playerName, emergencyTopic)
+      }, 800)
+      
       return emergencyTopic
     }
   }
@@ -116,6 +143,13 @@ export function useGame() {
     }
   })
 
+  const handleTruthDareChoice = (roomId: string, choice: 'truth' | 'dare') => {
+    if (currentPlayer.value) {
+      onTruthDareChosen(roomId, currentPlayer.value, choice)
+    }
+    showTruthOrDare.value = false
+  }
+
   const closeTruthOrDare = () => {
     showTruthOrDare.value = false
   }
@@ -132,6 +166,7 @@ export function useGame() {
     shuffleCards,
     getCurrentTopic,
     getCurrentPlayer,
+    handleTruthDareChoice,
     closeTruthOrDare
   }
 }
