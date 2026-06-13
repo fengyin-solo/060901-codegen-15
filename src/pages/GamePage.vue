@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useRoom } from '@/composables/useRoom'
 import { useGame } from '@/composables/useGame'
@@ -30,7 +30,7 @@ const {
   closeTruthOrDare
 } = useGame()
 const { isRoomExpired } = useExpire()
-const { newlyUnlocked, showUnlockModal, closeUnlockModal, getMemberAchievements, getRoomAchievements } = useAchievement()
+const { newlyUnlocked, showUnlockModal, closeUnlockModal, getMemberAchievements, getRoomAchievements, achievementUpdateVersion } = useAchievement()
 
 const showAchievements = ref(false)
 const selectedMemberId = ref<string | null>(null)
@@ -91,6 +91,10 @@ onMounted(() => {
     router.push('/')
     return
   }
+})
+
+watch(achievementUpdateVersion, () => {
+  loadRoom(roomId.value)
 })
 
 const handleFlipCard = () => {

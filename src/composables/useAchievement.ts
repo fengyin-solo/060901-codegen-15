@@ -5,6 +5,7 @@ import { getRoomById, saveRoom } from '@/utils/storage'
 
 const newlyUnlocked = ref<Achievement | null>(null)
 const showUnlockModal = ref(false)
+const achievementUpdateVersion = ref(0)
 
 export function useAchievement() {
   const createInitialStats = (): MemberStats => ({
@@ -81,6 +82,7 @@ export function useAchievement() {
 
     newlyUnlocked.value = achievement
     showUnlockModal.value = true
+    achievementUpdateVersion.value++
 
     setTimeout(() => {
       checkPartyLegendAchievement(room, memberId)
@@ -238,7 +240,9 @@ export function useAchievement() {
     const count = choice === 'truth' ? member.stats.truthsChosen : member.stats.daresChosen
 
     const achievement = ACHIEVEMENTS.find(
-      a => a.condition.type === 'truth_dare' && a.condition.count === count
+      a => a.condition.type === 'truth_dare' && 
+           a.condition.choice === choice && 
+           a.condition.count === count
     )
     if (achievement && unlockAchievement(room, member.id, achievement)) {
       unlocked.push(achievement)
@@ -272,6 +276,7 @@ export function useAchievement() {
   return {
     newlyUnlocked,
     showUnlockModal,
+    achievementUpdateVersion,
     createInitialStats,
     initMemberStats,
     onTopicFlipped,

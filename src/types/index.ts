@@ -45,6 +45,7 @@ export interface AchievementCondition {
   type: 'first_flip' | 'flip_count' | 'add_count' | 'truth_dare' | 'all_types' | 'special'
   topicType?: TopicType
   count?: number
+  choice?: 'truth' | 'dare'
 }
 
 export interface MemberAchievement {
@@ -243,7 +244,7 @@ export const ACHIEVEMENTS: Achievement[] = [
     icon: '💝',
     type: 'milestone',
     rarity: 'rare',
-    condition: { type: 'truth_dare', count: 5 }
+    condition: { type: 'truth_dare', choice: 'truth', count: 5 }
   },
   {
     id: 'dare_5',
@@ -252,7 +253,7 @@ export const ACHIEVEMENTS: Achievement[] = [
     icon: '🎲',
     type: 'milestone',
     rarity: 'rare',
-    condition: { type: 'truth_dare', count: 5 }
+    condition: { type: 'truth_dare', choice: 'dare', count: 5 }
   },
   {
     id: 'party_legend',

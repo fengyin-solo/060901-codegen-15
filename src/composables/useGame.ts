@@ -50,7 +50,7 @@ export function useGame() {
     initMemberStats(room)
     saveRoom(room)
     
-    currentPlayer.value = getCurrentPlayer(room)
+    currentPlayer.value = playerName
     showTruthOrDare.value = true
 
     if (topic) {
@@ -78,6 +78,7 @@ export function useGame() {
       randomTopic.isFlipped = true
       randomTopic.flippedBy = playerName
       currentTopic.value = randomTopic
+      currentPlayer.value = playerName
       initMemberStats(room)
       saveRoom(room)
       
@@ -101,6 +102,7 @@ export function useGame() {
         color: '#FFD93D'
       }
       currentTopic.value = emergencyTopic
+      currentPlayer.value = playerName
       
       setTimeout(() => {
         onTopicFlipped(roomId, playerName, emergencyTopic)

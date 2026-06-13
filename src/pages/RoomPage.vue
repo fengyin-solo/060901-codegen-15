@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useRoom } from '@/composables/useRoom'
 import { useExpire } from '@/composables/useExpire'
@@ -17,7 +17,7 @@ const route = useRoute()
 const router = useRouter()
 const { loadRoom, currentRoom, addTopic, removeTopic, startGame, error, loadRooms } = useRoom()
 const { isRoomExpired, getExpirationWarning } = useExpire()
-const { newlyUnlocked, showUnlockModal, closeUnlockModal, getMemberAchievements, getRoomAchievements } = useAchievement()
+const { newlyUnlocked, showUnlockModal, closeUnlockModal, getMemberAchievements, getRoomAchievements, achievementUpdateVersion } = useAchievement()
 
 const showAchievements = ref(false)
 const selectedMemberId = ref<string | null>(null)
@@ -96,6 +96,10 @@ onMounted(() => {
   if (currentRoom.value?.members.length) {
     authorName.value = currentRoom.value.members[0].name
   }
+})
+
+watch(achievementUpdateVersion, () => {
+  loadRoom(roomId.value)
 })
 
 const selectType = (type: TopicType) => {
